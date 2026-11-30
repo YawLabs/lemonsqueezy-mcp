@@ -46,7 +46,7 @@ describe("the Yaw MCP floor is consistent across this repo", () => {
 
 describe("check-yaw-mcp-floor catches drift", () => {
   it("passes a tree with the pinned range and a current claim", () => {
-    const root = fixture({ compliance: "^0.20.4", readme: "Tested with Yaw MCP 1.1.13 or newer.\n" });
+    const root = fixture({ compliance: "^0.20.4", readme: "Tested with Yaw MCP 1.1.18 or newer.\n" });
     const r = runChecker(root);
     assert.equal(r.code, 0, r.out);
   });
@@ -59,15 +59,15 @@ describe("check-yaw-mcp-floor catches drift", () => {
   });
 
   it("does not require the devDependency at all", () => {
-    const r = runChecker(fixture({ readme: "Tested with Yaw MCP 1.1.13 or newer.\n" }));
+    const r = runChecker(fixture({ readme: "Tested with Yaw MCP 1.1.18 or newer.\n" }));
     assert.equal(r.code, 0, r.out);
   });
 
   it("flags a README claim naming the previous floor, with file and line", () => {
-    const root = fixture({ compliance: "^0.20.4", readme: "# x\n\nTested with Yaw MCP 1.1.12 or newer.\n" });
+    const root = fixture({ compliance: "^0.20.4", readme: "# x\n\nTested with Yaw MCP 1.1.13 or newer.\n" });
     const r = runChecker(root);
     assert.equal(r.code, 1, r.out);
-    assert.match(r.out, /README\.md:3 +says 1\.1\.12/);
+    assert.match(r.out, /README\.md:3 +says 1\.1\.13/);
   });
 
   it("flags a stale yaw-mcp claim in CLAUDE.md", () => {
