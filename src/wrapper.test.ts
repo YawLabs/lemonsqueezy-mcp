@@ -20,7 +20,7 @@
  *   - On a guardrail block, the audit ring receives a guardrail_block entry
  *   - The audit-log Resource returns application/x-ndjson with the
  *     most-recent entry first, one JSON object per line; an empty buffer
- *     yields an empty text body
+ *     yields a single blank line, still application/x-ndjson
  *   - isDestructive predicates (e.g. ls_update_license_key with
  *     activationLimit) flow through the wrapper, not just the static
  *     destructiveHint annotation
@@ -1198,17 +1198,20 @@ describe("readAuditLogResource -- audit-log MCP Resource", () => {
 
   // An empty `text` is read as "missing both text and blob" by clients that
   // test it for truthiness (mcp-compliance resources-read did exactly that),
-  // so an empty ring must still return a non-empty text item.
-  it("returns a non-empty text/plain notice when the buffer is empty", () => {
+  // so an empty ring must still return a non-empty text item -- without
+  // changing the MIME type, which SEMVER.md makes part of the contract.
+  it("returns a non-empty ndjson body with zero records when the buffer is empty", () => {
     const out = readAuditLogResource(new URL("lemonsqueezy://audit-log"));
     assert.equal(out.contents.length, 1);
     const content = out.contents[0];
     assert.ok(content);
     assert.equal(content.uri, "lemonsqueezy://audit-log");
+    assert.equal(content.mimeType, "application/x-ndjson");
     assert.equal(typeof content.text, "string");
     assert.ok(content.text.length > 0, "an empty audit log must not return an empty text item");
     assert.equal(content.text, EMPTY_AUDIT_LOG_TEXT);
-    assert.equal(content.mimeType, "text/plain");
+    const records = content.text.split("\n").filter((l) => l.trim() !== "");
+    assert.deepEqual(records, [], "an empty audit log parses as zero ndjson records");
   });
 
   it("preserves the requested URI verbatim", () => {

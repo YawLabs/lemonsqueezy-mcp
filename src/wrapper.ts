@@ -280,25 +280,27 @@ export function createToolHandler<TInput = unknown>(
 }
 
 /**
- * Text of the audit-log resource while the ring is empty. An empty `text`
- * reads as "no content" to clients that test it for truthiness (and fails the
- * mcp-compliance resources-read check), so an empty ring returns this notice
- * as text/plain instead -- the mimeType change tells an ndjson reader there
- * are no entries to parse.
+ * Text of the audit-log resource while the ring is empty: one blank line.
+ * An empty `text` reads as "no content" to clients that test it for
+ * truthiness (and failed the mcp-compliance resources-read check), so the
+ * empty ring returns a non-empty body. It stays application/x-ndjson -- the
+ * MIME type is part of the semver contract (SEMVER.md) and is the one
+ * resources/list advertises -- and an ndjson reader that skips blank lines,
+ * as the format allows, parses it as zero records.
  */
-export const EMPTY_AUDIT_LOG_TEXT = "No destructive tool calls have been recorded since the server started.";
+export const EMPTY_AUDIT_LOG_TEXT = "\n";
 
 /**
  * Build the read-callback for the audit-log MCP Resource. Returns
  * application/x-ndjson, most-recent-first, one JSON object per line.
- * An empty buffer returns EMPTY_AUDIT_LOG_TEXT as text/plain.
+ * An empty buffer returns EMPTY_AUDIT_LOG_TEXT (a single newline).
  */
 export function readAuditLogResource(uri: URL): {
   contents: { uri: string; mimeType: string; text: string }[];
 } {
   const entries = readAuditEntries();
   if (entries.length === 0) {
-    return { contents: [{ uri: uri.href, mimeType: "text/plain", text: EMPTY_AUDIT_LOG_TEXT }] };
+    return { contents: [{ uri: uri.href, mimeType: "application/x-ndjson", text: EMPTY_AUDIT_LOG_TEXT }] };
   }
   const text = entries.map((e) => JSON.stringify(e)).join("\n");
   return {
