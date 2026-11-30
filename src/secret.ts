@@ -11,7 +11,10 @@ import { createHash } from "node:crypto";
  * "hi"])` gives `"hi\r\n"` on oam and `{ stdout: "hi\r\n", stderr: "" }` on
  * Node), so `result.stdout` read as undefined and every key command failed
  * with "Cannot read properties of undefined (reading 'trim')". The callback
- * form behaves the same in both runtimes.
+ * form behaves the same in both runtimes. Re-measured on oam 0.22.0 (the
+ * floor): promisify now resolves with { stdout, stderr } there too, so the
+ * divergence is gone; the callback form stays because it is equivalent and
+ * already pinned by src/secret.test.ts.
  *
  * windowsHide keeps a key command such as `cmd /c gcloud ...` or
  * `powershell -File ...` from flashing a console window when a GUI MCP client
