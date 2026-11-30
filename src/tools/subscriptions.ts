@@ -74,7 +74,7 @@ export const subscriptionTools = [
     name: "ls_update_subscription",
     authorityClass: "recurring" as const,
     description:
-      "Update a subscription. Can change the variant (plan switch), pause/unpause, set billing anchor, or update invoice details. Pausing (`pause: 'void'` or `'free'`), switching plan (`variantId`), changing the billing anchor (`billingAnchor`), invoicing immediately (`invoiceImmediately: true`), or changing the trial end (`trialEndsAt`) changes what the customer pays or when, and is treated as destructive (rate-limited and audited); resuming (`pause: 'resume'`), un-cancelling (`cancelled: false`), `invoiceImmediately: false` and `disableProrations` are not. Use ls_cancel_subscription for cancellation.",
+      "Update a subscription. Can change the variant (plan switch), pause/unpause, set billing anchor, or update invoice details. Pausing (`pause: 'void'` or `'free'`), switching plan (`variantId`), changing the billing anchor (`billingAnchor`), invoicing immediately (`invoiceImmediately: true`), or changing the trial end (`trialEndsAt`) changes what the customer pays or when, and is treated as destructive (rate-limited and audited); resuming (`pause: 'resume'`), un-cancelling (`cancelled: false`), `invoiceImmediately: false` and `disableProrations` are not. Cancellation is not done here; it is a separate cancel-subscription operation.",
     annotations: {
       title: "Update subscription",
       readOnlyHint: false,
@@ -127,7 +127,7 @@ export const subscriptionTools = [
         .literal(false)
         .optional()
         .describe(
-          "Set to false to un-cancel a subscription before it expires. To cancel, use ls_cancel_subscription instead.",
+          "Set to false to un-cancel a subscription before it expires. Cancelling is a separate cancel-subscription operation, not this field.",
         ),
       billingAnchor: z.number().int().min(1).max(28).optional().describe("Day of month (1-28) to anchor billing to"),
       invoiceImmediately: z

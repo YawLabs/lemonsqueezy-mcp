@@ -104,7 +104,7 @@ export const customerTools = [
     name: "ls_update_customer",
     authorityClass: "pii" as const,
     description:
-      "Update an existing customer's name, email, city, region, country, or status. The only supported status value is 'archived'; setting it here is the same operation as ls_archive_customer and is treated as destructive (rate-limited and audited). Other field edits are not.",
+      "Update an existing customer's name, email, city, region, country, or status. The only supported status value is 'archived'; setting it here archives the customer, the same operation as the dedicated archive-customer tool, and is treated as destructive (rate-limited and audited). Other field edits are not.",
     annotations: {
       title: "Update customer",
       readOnlyHint: false,
@@ -136,7 +136,7 @@ export const customerTools = [
       status: z
         .literal("archived")
         .optional()
-        .describe("Set to 'archived' to archive the customer. Equivalent to calling ls_archive_customer."),
+        .describe("Set to 'archived' to archive the customer. Same effect as the dedicated archive-customer tool."),
     }),
     handler: async (input: {
       customerId: string;

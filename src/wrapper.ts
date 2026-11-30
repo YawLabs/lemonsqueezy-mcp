@@ -280,14 +280,28 @@ export function createToolHandler<TInput = unknown>(
 }
 
 /**
+ * Text of the audit-log resource while the ring is empty: one blank line.
+ * An empty `text` reads as "no content" to clients that test it for
+ * truthiness (and failed the mcp-compliance resources-read check), so the
+ * empty ring returns a non-empty body. It stays application/x-ndjson -- the
+ * MIME type is part of the semver contract (SEMVER.md) and is the one
+ * resources/list advertises -- and an ndjson reader that skips blank lines,
+ * as the format allows, parses it as zero records.
+ */
+export const EMPTY_AUDIT_LOG_TEXT = "\n";
+
+/**
  * Build the read-callback for the audit-log MCP Resource. Returns
  * application/x-ndjson, most-recent-first, one JSON object per line.
- * Empty buffer returns an empty-text content entry (no trailing newline).
+ * An empty buffer returns EMPTY_AUDIT_LOG_TEXT (a single newline).
  */
 export function readAuditLogResource(uri: URL): {
   contents: { uri: string; mimeType: string; text: string }[];
 } {
   const entries = readAuditEntries();
+  if (entries.length === 0) {
+    return { contents: [{ uri: uri.href, mimeType: "application/x-ndjson", text: EMPTY_AUDIT_LOG_TEXT }] };
+  }
   const text = entries.map((e) => JSON.stringify(e)).join("\n");
   return {
     contents: [
