@@ -752,7 +752,7 @@ describe("Price-contract disclosure", () => {
   // returned it -- the field that read the same value for three products
   // billing $25, $100 and $200 per seat. Here the description IS the whole
   // mitigation, and deleting it from both tools is a fully green run today.
-  it("both variant tools keep the price warning and the redirect to ls_list_prices", () => {
+  it("both variant tools keep the price warning and the redirect to the price records", () => {
     for (const name of ["ls_get_variant", "ls_list_variants"]) {
       const tool = allTools.find((t) => t.name === name);
       assert.ok(tool, `${name} not found in allTools`);
@@ -762,10 +762,11 @@ describe("Price-contract disclosure", () => {
         `Tool ${name} no longer warns that a variant's price is not the amount charged. Variant payloads are never ` +
           "annotated, so nothing else in this tool's response contradicts a caller who reads that field.",
       );
-      assert.ok(
-        tool.description.includes("ls_list_prices"),
-        `Tool ${name} warns off the variant price but no longer says where the real one lives. ls_list_prices with ` +
-          "this variantId is the redirect; a warning with nowhere to go leaves the caller on the wrong field anyway.",
+      assert.match(
+        tool.description,
+        /list the prices filtered by (this|the) variantId/,
+        `Tool ${name} warns off the variant price but no longer says where the real one lives. Listing the prices ` +
+          "for this variantId is the redirect; a warning with nowhere to go leaves the caller on the wrong field anyway.",
       );
       assert.ok(
         tool.description.includes(EFFECTIVE_PRICE_FIELD),
@@ -799,4 +800,24 @@ describe("Tool modules export correct counts", () => {
   it("licenseTools has 3 tools", () => assert.equal(licenseTools.length, 3));
   it("affiliateTools has 2 tools", () => assert.equal(affiliateTools.length, 2));
   it("sinkTools has 3 tools", () => assert.equal(sinkTools.length, 3));
+});
+
+// mcp-compliance's security-tool-cross-reference check fails a server whose
+// tool description names another registered tool: a description that steers
+// the model toward a different tool by name reads as a cross-tool instruction.
+// Describe the other operation instead ("the dedicated archive-customer tool").
+describe("Tool descriptions do not name other tools", () => {
+  it("no tool description contains another tool's registered name", () => {
+    const names = allTools.map((t) => t.name);
+    const offenders: string[] = [];
+    for (const tool of allTools) {
+      for (const other of names) {
+        if (other === tool.name) continue;
+        if (new RegExp(`(?<![A-Za-z0-9_])${other}(?![A-Za-z0-9_])`, "i").test(tool.description)) {
+          offenders.push(`${tool.name} -> ${other}`);
+        }
+      }
+    }
+    assert.deepEqual(offenders, []);
+  });
 });

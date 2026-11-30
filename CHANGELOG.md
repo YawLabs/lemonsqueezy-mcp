@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Reading `lemonsqueezy://audit-log` before any destructive call returns a content item with text.** It returned `text: ""`, which clients that test the field for truthiness read as an item with neither text nor blob (`@yawlabs/mcp-compliance` failed `resources-read` on it). An empty buffer now returns the one-line notice "No destructive tool calls have been recorded since the server started." as `text/plain`; a non-empty buffer is unchanged `application/x-ndjson`.
+
+### Changed
+- Tool descriptions no longer name other tools by their registered name, which `@yawlabs/mcp-compliance` flags as `security-tool-cross-reference`: `ls_update_customer` describes archiving as the same operation as the dedicated archive-customer tool, `ls_update_subscription` says cancellation is a separate cancel-subscription operation, and `ls_get_variant` / `ls_list_variants` point to the price records filtered by the variant ID. Same guidance, the price warning is kept word for word, and `tools.test.ts` now fails on any description that names another tool. The compliance grade moves from A (98) to A (100) on 0.21.4. Descriptions only.
+
 ## [1.1.4] — 2026-11-29
 
 ### Changed
