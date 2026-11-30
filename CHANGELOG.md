@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.1.5] — 2026-11-29
+
 ### Fixed
 - **Reading `lemonsqueezy://audit-log` before any destructive call returns a content item with non-empty text.** It returned `text: ""`, which clients that test the field for truthiness read as an item with neither text nor blob (`@yawlabs/mcp-compliance` failed `resources-read` on it). An empty buffer now returns a single newline, still `application/x-ndjson`: a reader that skips blank lines, as ndjson allows, sees zero records, and the MIME type stays the one SEMVER.md pins. A non-empty buffer is unchanged.
 
@@ -767,7 +769,8 @@ Hardening pass for unattended automation against live billing flows.
 
 Initial release. 59 tools covering all 17 LemonSqueezy API resources.
 
-[Unreleased]: https://github.com/YawLabs/lemonsqueezy-mcp/compare/v1.1.4...HEAD
+[Unreleased]: https://github.com/YawLabs/lemonsqueezy-mcp/compare/v1.1.5...HEAD
+[1.1.5]: https://github.com/YawLabs/lemonsqueezy-mcp/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/YawLabs/lemonsqueezy-mcp/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/YawLabs/lemonsqueezy-mcp/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/YawLabs/lemonsqueezy-mcp/compare/v1.1.1...v1.1.2
