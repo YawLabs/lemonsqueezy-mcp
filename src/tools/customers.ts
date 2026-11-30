@@ -21,7 +21,9 @@ export const customerTools = [
         .string()
         .max(10000)
         .optional()
-        .describe("Comma-separated related resources to include (e.g. 'store,orders,subscriptions,license-keys')"),
+        .describe(
+          "Comma-separated related resources to include (e.g. 'store,orders,subscriptions,license-keys,affiliates')",
+        ),
     }),
     handler: getHandler("/customers", "customerId"),
   },
@@ -44,7 +46,9 @@ export const customerTools = [
         .string()
         .max(10000)
         .optional()
-        .describe("Comma-separated related resources to include (e.g. 'store,orders,subscriptions,license-keys')"),
+        .describe(
+          "Comma-separated related resources to include (e.g. 'store,orders,subscriptions,license-keys,affiliates')",
+        ),
       pageNumber: z.number().int().min(1).optional().describe("Page number (1-indexed)"),
       pageSize: z.number().int().min(1).max(100).optional().describe("Results per page (1-100)"),
     }),

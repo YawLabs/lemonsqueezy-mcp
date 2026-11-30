@@ -1907,7 +1907,9 @@ describe("Auth-failure secret cache invalidation", () => {
     fs.writeFileSync(counterFile, "0");
     const escapedCounter = counterFile.replace(/\\/g, "\\\\");
     const scriptDir = fs.mkdtempSync(path.join(os.tmpdir(), "ls-mcp-secret-"));
-    const scriptPath = path.join(scriptDir, "key.js");
+    // .cjs: the script uses require(), which a .js file loses under any
+    // "type": "module" package.json above os.tmpdir().
+    const scriptPath = path.join(scriptDir, "key.cjs");
     fs.writeFileSync(
       scriptPath,
       `const fs=require('fs');const p='${escapedCounter}';const n=parseInt(fs.readFileSync(p,'utf8'))+1;fs.writeFileSync(p,String(n));console.log('key_'+n);`,

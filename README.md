@@ -6,6 +6,8 @@ One click adds this to your local Yaw MCP config so it's available in every Yaw 
 
 MCP server for the [LemonSqueezy](https://lemonsqueezy.com) API. Manage your store, products, customers, subscriptions, discounts, license keys, and more from any MCP-compatible AI assistant.
 
+> **Lemon Squeezy is winding down.** It has closed new store sign-ups and [will stop processing payments and shut down on March 31, 2027](https://www.lemonsqueezy.com/blog/saying-goodbye-to-lemon-squeezy); its successor, in the countries Stripe supports, is Stripe Managed Payments. Existing stores keep working until then, and this server keeps working against the API for as long as Lemon Squeezy serves it -- including for reading orders, subscriptions and customers while you migrate.
+
 ## Quick start
 
 ```bash

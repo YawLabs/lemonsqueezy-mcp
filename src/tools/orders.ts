@@ -21,7 +21,7 @@ export const orderTools = [
         .max(10000)
         .optional()
         .describe(
-          "Comma-separated related resources to include (e.g. 'store,customer,order-items,subscriptions,license-keys,discount-redemptions')",
+          "Comma-separated related resources to include (e.g. 'store,customer,order-items,subscriptions,license-keys,discount-redemptions,affiliate')",
         ),
     }),
     handler: getHandler("/orders", "orderId"),
@@ -46,7 +46,7 @@ export const orderTools = [
         .max(10000)
         .optional()
         .describe(
-          "Comma-separated related resources to include (e.g. 'store,customer,order-items,subscriptions,license-keys,discount-redemptions')",
+          "Comma-separated related resources to include (e.g. 'store,customer,order-items,subscriptions,license-keys,discount-redemptions,affiliate')",
         ),
       pageNumber: z.number().int().min(1).optional().describe("Page number (1-indexed)"),
       pageSize: z.number().int().min(1).max(100).optional().describe("Results per page (1-100)"),

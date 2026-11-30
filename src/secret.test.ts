@@ -54,8 +54,11 @@ function writeScript(content: string, ext: string): string {
   return file;
 }
 
+// .cjs, not .js: the scripts use require(), and a .js file is ESM whenever an
+// ancestor of os.tmpdir() holds a package.json with "type": "module" (a stray
+// one in %TEMP% failed every require() script with "require is not defined").
 function writeJsScript(content: string): string {
-  return writeScript(content, ".js");
+  return writeScript(content, ".cjs");
 }
 
 describe("loadApiKey", () => {

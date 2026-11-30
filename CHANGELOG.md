@@ -5,8 +5,15 @@
 ### Changed
 - **The oam floor moves from 0.20.2 to 0.22.0, so the `lemonsqueezy-mcp` launcher no longer runs the server on oam 0.20.2 through 0.21.x.** 0.22.0 is verified through the launcher with `OAM_BIN` pointing at the installed oam 0.22.0 (windows-arm64) and `LEMONSQUEEZY_MCP_RUNTIME=oam`: the MCP handshake, all 64 tools (the same names as on Node), `ls_get_user` answering the missing-key error it gives on Node, and the `lemonsqueezy://audit-log` resource, with the server process confirmed as `oam.exe run .../dist/index.js`. Under `LEMONSQUEEZY_MCP_SANDBOX=1` the launcher spawned `oam.exe --permission --allow-net=api.lemonsqueezy.com:443 ... --allow-child-process run ...`, the same 64 tools answered, and a `cmd /c` key command returned a key that the API rejected on 443 with `Unauthenticated.`. An older oam is passed over as before: the server runs on a newer oam or on Node under `auto`, and `LEMONSQUEEZY_MCP_RUNTIME=oam` exits with an error. Run `oam self-update`.
 - **The Yaw MCP floor is 1.1.18** (was 1.1.13): `YAW_MCP_MIN` and the README's "Tested with Yaw MCP 1.1.18 or newer". Yaw MCP 1.1.18 still grades with `@yawlabs/mcp-compliance` `^0.20.4`, so the devDependency is unchanged. Release tooling and docs only.
+- The `include` examples on `ls_get_order` / `ls_list_orders`, `ls_get_subscription_invoice` / `ls_list_subscription_invoices` and `ls_get_customer` / `ls_list_customers` name the `affiliate` / `affiliates` relationships Lemon Squeezy added in July 2026. Descriptions only; `include` was already passed through as given.
 - Development dependencies: @biomejs/biome 2.6.9 (`biome.json` migrated to its schema), @types/node 26.6.11, esbuild 0.28.2. None ships in the package.
 - The release pre-flight checks the Yaw MCP floor: `scripts/check-yaw-mcp-floor.mjs` (`npm run check:yaw-mcp-floor`) fails on drift between `YAW_MCP_MIN` 1.1.13, the README's "Yaw MCP 1.1.13 or newer" and the `@yawlabs/mcp-compliance` devDependency (`^0.20.4`, the range Yaw MCP 1.1.13 pins), and warns without failing when a newer @yawlabs/mcp is published. Release tooling and docs only.
+
+### Documentation
+- README: a notice that Lemon Squeezy has closed new sign-ups and stops processing payments and shuts down on March 31, 2027, with Stripe Managed Payments as its successor where Stripe supports it.
+
+### Fixed
+- The key-command tests in `src/secret.test.ts` and `src/tools/handlers.test.ts` write their `require()` scripts as `.cjs`, so a `package.json` with `"type": "module"` somewhere above the temp directory no longer fails them with "require is not defined in ES module scope". Tests only.
 
 ## [1.1.3] — 2026-11-15
 
