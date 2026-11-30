@@ -43,7 +43,13 @@ import { maskLicenseKey } from "./redact.js";
 import { _resetApiKeyCacheForTest } from "./secret.js";
 import { licenseTools } from "./tools/licenses.js";
 import { priceTools } from "./tools/prices.js";
-import { createToolHandler, type McpToolResult, type RegisterableTool, readAuditLogResource } from "./wrapper.js";
+import {
+  createToolHandler,
+  EMPTY_AUDIT_LOG_TEXT,
+  type McpToolResult,
+  type RegisterableTool,
+  readAuditLogResource,
+} from "./wrapper.js";
 
 const ENV_KEYS = [
   "LEMONSQUEEZY_ALLOWED_STORE_IDS",
@@ -1190,11 +1196,19 @@ describe("readAuditLogResource -- audit-log MCP Resource", () => {
     }
   });
 
-  it("returns an empty text body when the buffer is empty", () => {
+  // An empty `text` is read as "missing both text and blob" by clients that
+  // test it for truthiness (mcp-compliance resources-read did exactly that),
+  // so an empty ring must still return a non-empty text item.
+  it("returns a non-empty text/plain notice when the buffer is empty", () => {
     const out = readAuditLogResource(new URL("lemonsqueezy://audit-log"));
     assert.equal(out.contents.length, 1);
-    assert.equal(out.contents[0]?.text, "");
-    assert.equal(out.contents[0]?.mimeType, "application/x-ndjson");
+    const content = out.contents[0];
+    assert.ok(content);
+    assert.equal(content.uri, "lemonsqueezy://audit-log");
+    assert.equal(typeof content.text, "string");
+    assert.ok(content.text.length > 0, "an empty audit log must not return an empty text item");
+    assert.equal(content.text, EMPTY_AUDIT_LOG_TEXT);
+    assert.equal(content.mimeType, "text/plain");
   });
 
   it("preserves the requested URI verbatim", () => {
