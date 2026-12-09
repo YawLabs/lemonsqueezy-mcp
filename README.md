@@ -404,7 +404,7 @@ The source stays runtime-agnostic on purpose: no `oam:` imports anywhere, and te
 
 ## Releasing
 
-Releases run locally, from a clean checkout of `main`, with `release.sh`. This repo has no GitHub Actions workflows (`.github/` holds only `CODEOWNERS`), so pushing a tag by itself publishes nothing. `release.sh` keeps a CI mode for a tag-triggered release workflow, the intended end state, but nothing invokes it today.
+Releases run locally, from a clean checkout of `main`, with `release.sh`. `.github/` holds only `CODEOWNERS`, so pushing a tag by itself publishes nothing: `release.sh` is the only release path.
 
 Before cutting a release, write the `## [Unreleased]` entry in `CHANGELOG.md` by hand, and run `npm run test:integration` against a test-mode store if `src/api.ts` or a tool handler changed (it needs `LEMONSQUEEZY_TEST_API_KEY` and `LEMONSQUEEZY_TEST_STORE_ID`, and exits 1 without them). The unit suite mocks `fetch`, so it cannot see changes in the upstream API. Then:
 
@@ -425,9 +425,9 @@ It then runs eight steps on the workstation:
 7. Wait for npm to serve the new version (up to 10 minutes, then carry on with a warning), smoke-test `npx -y @yawlabs/lemonsqueezy-mcp@X.Y.Z --version` (up to 60 attempts 10 seconds apart), then publish `server.json` to the [Official MCP Registry](https://registry.modelcontextprotocol.io) with `mcp-publisher`
 8. Verify the npm version, `package.json` and the tag
 
-Re-running after a partial failure is safe. `./release.sh X.Y.Z` detects the version bump, commit, tag, npm publish and GitHub release that already landed and skips them; lint, test, the push and the npx smoke test run again. The MCP Registry publish in step 7 is not skipped, so a re-run after it has succeeded fails there on the duplicate version.
+Re-running after a partial failure is safe. `./release.sh X.Y.Z` detects the version bump, commit, tag, npm publish and GitHub release that already landed and skips them; lint, test, the push (unless `vX.Y.Z` is already on origin at `HEAD`) and the npx smoke test run again. The MCP Registry publish in step 7 is not skipped, but a re-run after it has succeeded meets the registry's duplicate-version answer and treats the step as done.
 
-A workstation publish carries no npm provenance attestation: `release.sh` passes `--provenance` only in CI mode.
+The npm publish carries no provenance attestation: `release.sh` publishes from the workstation, without `--provenance`.
 
 One-time setup on each machine:
 

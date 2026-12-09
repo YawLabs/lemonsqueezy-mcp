@@ -1,16 +1,15 @@
 #!/bin/bash
 # =============================================================================
-# Release script -- local + CI dual mode: lint, test, build, tag, publish, release
+# Release script -- lint, test, build, tag, publish, release, on the workstation
 # =============================================================================
 # Usage:
-#   ./release.sh <version>      e.g. ./release.sh 0.7.0    -- local end-to-end
-#   ./release.sh                -- CI mode (derives version from $GITHUB_REF_NAME)
+#   ./release.sh <version>      e.g. ./release.sh 0.7.0
 #
 # If interrupted, re-run with the same version. Each step is idempotent:
 # already-bumped, already-tagged, already-published, and already-released
 # states are detected and skipped.
 #
-# Prerequisites for LOCAL runs (one-time setup on this machine):
+# Prerequisites (one-time setup on this machine):
 #   - Node.js 22+
 #   - npm authenticated as a publisher of @yawlabs/lemonsqueezy-mcp via an
 #     AUTOMATION token in ~/.npmrc (npmjs.com -> Access Tokens -> Generate
@@ -19,21 +18,14 @@
 #       //registry.npmjs.org/:_authToken=npm_YOURTOKEN
 #     Do NOT run 'npm login --auth-type=web' -- it OVERWRITES that automation
 #     token with a 2FA-bound web session, and the next publish then EOTPs on
-#     a WebAuthn challenge (any CI sharing the token starts failing too).
+#     a WebAuthn challenge.
 #   - GitHub CLI authenticated
 #       gh auth login
+#   - MCP_REGISTRY_TOKEN set to a classic PAT (ghp_) with read:org, owned by
+#     a YawLabs org Owner (see registry_token_accepted)
 #
-# Prerequisites for CI runs:
-#   - $CI=true
-#   - $GITHUB_REF_NAME=vX.Y.Z (set automatically by the tag-push trigger)
-#   - $NODE_AUTH_TOKEN populated from secrets.NPM_TOKEN (org-level)
-#   - $GITHUB_TOKEN populated automatically by Actions
-#
-# This repo has no release workflow (.github/ holds only CODEOWNERS), so the
-# local run is the only release path: it does every step on the workstation,
+# This run is the only release path: it does every step on the workstation,
 # including the npm publish (step 5) and the MCP Registry publish (step 7).
-# CI mode is kept for a tag-push release workflow, the intended end state;
-# nothing invokes it today.
 # =============================================================================
 
 set -euo pipefail
@@ -237,19 +229,13 @@ if [ "${SKIP_LINT:-}" = "1" ]; then
   }
 fi
 
-# ---- Resolve version + mode ----
+# ---- Resolve version ----
 VERSION="${1:-}"
-IS_CI="${CI:-false}"
 
 if [ -z "$VERSION" ]; then
-  if [ "$IS_CI" = "true" ] && [ -n "${GITHUB_REF_NAME:-}" ]; then
-    VERSION="${GITHUB_REF_NAME#v}"
-    info "CI mode -- version $VERSION from tag $GITHUB_REF_NAME"
-  else
-    echo "Usage: ./release.sh <version>"
-    echo "  e.g. ./release.sh 0.7.0"
-    exit 1
-  fi
+  echo "Usage: ./release.sh <version>"
+  echo "  e.g. ./release.sh 0.7.0"
+  exit 1
 fi
 
 if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -364,51 +350,43 @@ cd "$SCRIPT_DIR"
 command -v node >/dev/null || fail "node not installed"
 command -v npm  >/dev/null || fail "npm not installed"
 
-if [ "$IS_CI" != "true" ]; then
-  command -v gh >/dev/null || fail "gh not installed (https://cli.github.com)"
-  gh auth status >/dev/null 2>&1 || fail "gh is not authenticated. Run: gh auth login"
+command -v gh >/dev/null || fail "gh not installed (https://cli.github.com)"
+gh auth status >/dev/null 2>&1 || fail "gh is not authenticated. Run: gh auth login"
 
-  CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
-  if [ "$CURRENT_BRANCH" != "main" ]; then
-    fail "Must release from 'main' branch (currently on '$CURRENT_BRANCH')"
-  fi
+CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
+if [ "$CURRENT_BRANCH" != "main" ]; then
+  fail "Must release from 'main' branch (currently on '$CURRENT_BRANCH')"
+fi
 
-  # HEAD must contain origin/main, or step 4's `git push origin main` is
-  # refused as a non-fast-forward -- after the bump commit and tag exist
-  # locally, leaving them to unwind before the re-run. Fetched fresh here.
-  if ! git fetch --quiet origin main; then
-    fail "git fetch origin main failed -- cannot confirm HEAD contains origin/main. Fix remote access and re-run."
+# HEAD must contain origin/main, or step 4's `git push origin main` is
+# refused as a non-fast-forward -- after the bump commit and tag exist
+# locally, leaving them to unwind before the re-run. Fetched fresh here.
+if ! git fetch --quiet origin main; then
+  fail "git fetch origin main failed -- cannot confirm HEAD contains origin/main. Fix remote access and re-run."
+fi
+if release_tag_pushed_at_head; then
+  if ! git merge-base --is-ancestor HEAD origin/main; then
+    fail "v${VERSION} is on origin at HEAD ($(git rev-parse --short HEAD)), but origin/main ($(git rev-parse --short origin/main)) does not contain that commit -- the release commit never landed on main. Resolve that before re-running."
   fi
-  if release_tag_pushed_at_head; then
-    if ! git merge-base --is-ancestor HEAD origin/main; then
-      fail "v${VERSION} is on origin at HEAD ($(git rev-parse --short HEAD)), but origin/main ($(git rev-parse --short origin/main)) does not contain that commit -- the release commit never landed on main. Resolve that before re-running."
-    fi
-    info "v${VERSION} is already on origin at HEAD -- resuming without a push"
-  elif ! git merge-base --is-ancestor origin/main HEAD; then
-    fail "HEAD does not contain origin/main ($(git rev-parse --short origin/main)) -- local main is behind or diverged. Pull/rebase first, then re-run."
-  fi
+  info "v${VERSION} is already on origin at HEAD -- resuming without a push"
+elif ! git merge-base --is-ancestor origin/main HEAD; then
+  fail "HEAD does not contain origin/main ($(git rev-parse --short origin/main)) -- local main is behind or diverged. Pull/rebase first, then re-run."
+fi
 
-  # npm auth gate. Step 5 publishes from this workstation unless the version
-  # is already on npm or a release.yml with a publish path takes over -- and
-  # none exists (see the header), so today the workstation always publishes.
-  # Without this gate a dead token surfaces only at step 5, AFTER step 4 has
-  # pushed the vX.Y.Z tag: a public tag with no npm package behind it. The
-  # condition mirrors step 5's branch selection exactly, so the gate runs
-  # only when step 5 would take the workstation-publish branch. In particular
-  # it is skipped on a resume where the version is already on npm, because
-  # steps 6-8 never use the token. The old unconditional check was dropped in
-  # 69fc4bd for exactly that reason -- it blocked releases on a credential the
-  # run never used, back when CI did the publishing.
-  #
-  # `npm whoami` proves the token is LIVE, not that it is an automation token
-  # or that it may publish this package. A 2FA-bound web session left by
-  # 'npm login --auth-type=web' passes it too, and its EOTP only shows up at
-  # step 5. What this catches is the dead or missing token, which step 5
-  # would otherwise hit as a failed publish after the tag is already public.
-  if ! { [ -f ".github/workflows/release.yml" ] && grep -q "npm publish\|NODE_AUTH_TOKEN" .github/workflows/release.yml; } \
-    && ! npm_version_live; then
-    npm whoami >/dev/null 2>&1 || fail "npm whoami failed -- the automation token in ~/.npmrc is dead or missing (or the registry is unreachable). Stopping before step 5 publishes (on a fresh run, also before step 4 pushes the v${VERSION} tag). Restore the token per the header (never 'npm login --auth-type=web'), then re-run."
-  fi
+# npm auth gate. Step 5 publishes from this workstation unless the version
+# is already on npm. Without this gate a dead token surfaces only at step 5,
+# AFTER step 4 has pushed the vX.Y.Z tag: a public tag with no npm package
+# behind it. The condition mirrors step 5's skip check, so the gate is
+# skipped on a resume where the version is already on npm, because steps 6-8
+# never use the token.
+#
+# `npm whoami` proves the token is LIVE, not that it is an automation token
+# or that it may publish this package. A 2FA-bound web session left by
+# 'npm login --auth-type=web' passes it too, and its EOTP only shows up at
+# step 5. What this catches is the dead or missing token, which step 5
+# would otherwise hit as a failed publish after the tag is already public.
+if ! npm_version_live; then
+  npm whoami >/dev/null 2>&1 || fail "npm whoami failed -- the automation token in ~/.npmrc is dead or missing (or the registry is unreachable). Stopping before step 5 publishes (on a fresh run, also before step 4 pushes the v${VERSION} tag). Restore the token per the header (never 'npm login --auth-type=web'), then re-run."
 fi
 
 # The MCP Registry credential step 7 will log in with (see resolve_registry_auth).
@@ -424,13 +402,13 @@ if [ "$CURRENT_VERSION" = "$VERSION" ]; then
   RESUMING=true
   info "package.json already at v${VERSION} -- resuming a previous run"
 else
-  if [ "$IS_CI" != "true" ] && [ -n "$(git status --porcelain)" ]; then
+  if [ -n "$(git status --porcelain)" ]; then
     fail "Working directory not clean. Commit or stash changes first."
   fi
   info "Current: v${CURRENT_VERSION} -> v${VERSION}"
 fi
 
-if [ "$IS_CI" != "true" ] && [ "$RESUMING" != "true" ]; then
+if [ "$RESUMING" != "true" ]; then
   echo ""
   echo -e "${YELLOW}About to release v${VERSION}. This will:${NC}"
   echo "  1. Lint + Containerfile drift check"
@@ -500,12 +478,6 @@ info "MCP compliance gate passed"
 step 3 "Bump version to $VERSION"
 if [ "$CURRENT_VERSION" = "$VERSION" ]; then
   info "Already at v${VERSION} -- skipping"
-elif [ "$IS_CI" = "true" ]; then
-  # In CI the tag is what triggered this run; package.json on the tagged
-  # commit must already match. If it doesn't, someone tagged without first
-  # committing the version bump -- bumping here would publish the right
-  # version but leave main pointing at the old one. Fail loudly instead.
-  fail "package.json is at v${CURRENT_VERSION} but tag is v${VERSION}. Tag without prior version bump on main -- refusing to publish a version that disagrees with the source."
 else
   npm version "$VERSION" --no-git-tag-version
   info "package.json bumped"
@@ -528,7 +500,7 @@ if [ -f server.json ]; then
 fi
 
 # =============================================================================
-# Step 4: Commit, tag, and push (skipped in CI -- the tag is what triggered us)
+# Step 4: Commit, tag, and push
 # =============================================================================
 # Promote the heading BEFORE the bump commit, so the rewrite is committed
 # with the version bump rather than left dirty in the working tree.
@@ -536,138 +508,63 @@ promote_changelog
 assert_changelog_promoted
 
 step 4 "Commit, tag, and push"
-if [ "$IS_CI" = "true" ]; then
-  info "CI mode -- skipping commit/tag/push (tag $GITHUB_REF_NAME already triggered this run)"
+if [ -n "$(git status --porcelain package.json package-lock.json server.json 2>/dev/null)" ]; then
+  git add package.json package-lock.json server.json CHANGELOG.md
+  git commit -m "v${VERSION}"
+  info "Committed version bump"
 else
-  if [ -n "$(git status --porcelain package.json package-lock.json server.json 2>/dev/null)" ]; then
-    git add package.json package-lock.json server.json CHANGELOG.md
-    git commit -m "v${VERSION}"
-    info "Committed version bump"
-  else
-    info "Nothing to commit (already committed)"
-  fi
+  info "Nothing to commit (already committed)"
+fi
 
-  if git tag -l "v${VERSION}" | grep -q "v${VERSION}"; then
-    info "Tag v${VERSION} already exists locally"
-  else
-    # Annotated (-a) so `git push --follow-tags` below picks it up;
-    # lightweight tags are ignored by --follow-tags and would silently
-    # fail to publish (release commit lands but tag-push is a no-op).
-    git tag -a "v${VERSION}" -m "v${VERSION}"
-    info "Tag v${VERSION} created"
-  fi
+if git tag -l "v${VERSION}" | grep -q "v${VERSION}"; then
+  info "Tag v${VERSION} already exists locally"
+else
+  # Annotated (-a) so `git push --follow-tags` below picks it up;
+  # lightweight tags are ignored by --follow-tags and would silently
+  # fail to publish (release commit lands but tag-push is a no-op).
+  git tag -a "v${VERSION}" -m "v${VERSION}"
+  info "Tag v${VERSION} created"
+fi
 
-  # Tag-drift safety: refuse to push if origin already has a tag at this name
-  # pointing to a different commit (rewound tag elsewhere, parallel release race).
-  # Without this check, `git push --follow-tags` SILENTLY skips updating the
-  # tag on origin (the tag exists, no fast-forward happens). The main push
-  # reports success, but origin's tag stays at the old SHA -- and the later
-  # `gh release create` step then creates a GitHub release linked to that
-  # stale commit while npm carries the new one.
-  ORIGIN_TAG_SHA=$(git ls-remote --tags origin "refs/tags/v${VERSION}" 2>/dev/null | awk '{print $1}')
-  if [ -n "$ORIGIN_TAG_SHA" ]; then
-    LOCAL_TAG_SHA=$(git rev-parse "v${VERSION}")
-    if [ "$ORIGIN_TAG_SHA" != "$LOCAL_TAG_SHA" ]; then
-      fail "Tag v${VERSION} exists on origin at $ORIGIN_TAG_SHA but local tag points to $LOCAL_TAG_SHA -- resolve the drift before re-running"
-    fi
+# Tag-drift safety: refuse to push if origin already has a tag at this name
+# pointing to a different commit (rewound tag elsewhere, parallel release race).
+# Without this check, `git push --follow-tags` SILENTLY skips updating the
+# tag on origin (the tag exists, no fast-forward happens). The main push
+# reports success, but origin's tag stays at the old SHA -- and the later
+# `gh release create` step then creates a GitHub release linked to that
+# stale commit while npm carries the new one.
+ORIGIN_TAG_SHA=$(git ls-remote --tags origin "refs/tags/v${VERSION}" 2>/dev/null | awk '{print $1}')
+if [ -n "$ORIGIN_TAG_SHA" ]; then
+  LOCAL_TAG_SHA=$(git rev-parse "v${VERSION}")
+  if [ "$ORIGIN_TAG_SHA" != "$LOCAL_TAG_SHA" ]; then
+    fail "Tag v${VERSION} exists on origin at $ORIGIN_TAG_SHA but local tag points to $LOCAL_TAG_SHA -- resolve the drift before re-running"
   fi
+fi
 
-  # Re-read here, not carried over from pre-flight: a resume whose tag and
-  # commit are already on origin pushes nothing -- with origin/main moved on
-  # past the release commit, `git push origin main` would be refused as a
-  # non-fast-forward.
-  if release_tag_pushed_at_head && git merge-base --is-ancestor HEAD origin/main; then
-    info "v${VERSION} and its commit are already on origin -- nothing to push"
-  else
-    git push origin main --follow-tags
-    info "Pushed main + tags to origin"
-  fi
+# Re-read here, not carried over from pre-flight: a resume whose tag and
+# commit are already on origin pushes nothing -- with origin/main moved on
+# past the release commit, `git push origin main` would be refused as a
+# non-fast-forward.
+if release_tag_pushed_at_head && git merge-base --is-ancestor HEAD origin/main; then
+  info "v${VERSION} and its commit are already on origin -- nothing to push"
+else
+  git push origin main --follow-tags
+  info "Pushed main + tags to origin"
 fi
 
 # =============================================================================
 # Step 5: Publish to npm
 # =============================================================================
 step 5 "Publish to npm"
-# Three publish paths, picked by environment:
-#   1. IS_CI=true                    -> WE are CI. Do the publish (NODE_AUTH_TOKEN
-#                                       is set; --provenance for sigstore).
-#   2. IS_CI=false + release.yml     -> CI will publish on the tag we just pushed.
-#      exists with CI publish path      Watch `gh run watch` for that run and
-#                                       verify via npm_version_live. Workstation MUST
-#                                       NOT also publish -- stale ~/.npmrc fails
-#                                       E404, valid one races CI for the same
-#                                       version. CI is authoritative.
-#   3. IS_CI=false + no CI publish   -> Workstation IS the publisher. Try locally
-#      path                             with EOTP retry for fresh WebAuthn sessions.
+# The workstation is the publisher: there is no CI to hand off to. Skipped
+# when npm already serves the version (a resume).
 if npm_version_live; then PUBLISHED_VERSION="$VERSION"; else PUBLISHED_VERSION=""; fi
 if [ "$PUBLISHED_VERSION" = "$VERSION" ]; then
   info "v${VERSION} already published on npm -- skipping"
-  # Resume-path safety: a prior interrupted run may have published but never
-  # observed `gh run watch` to completion. Later CI steps (smoke test, MCP
-  # Registry publish, attestation upload) could have failed silently. Look
-  # up the most recent Release run for this tag and warn if its conclusion
-  # was non-success. Best-effort -- if the tag isn't on origin yet or the
-  # run isn't visible, the warn just doesn't fire.
-  if [ "$IS_CI" != "true" ] && [ -f ".github/workflows/release.yml" ]; then
-    RESUME_TAG_SHA=$(git rev-parse "v${VERSION}^{}" 2>/dev/null || echo "")
-    if [ -n "$RESUME_TAG_SHA" ]; then
-      RESUME_CONCLUSION=$(gh run list --workflow=Release --event=push --commit="$RESUME_TAG_SHA" --limit=1 --json conclusion --jq '.[0].conclusion' 2>/dev/null || echo "")
-      if [ -n "$RESUME_CONCLUSION" ] && [ "$RESUME_CONCLUSION" != "success" ]; then
-        warn "Prior CI Release run for v${VERSION} ended with conclusion='$RESUME_CONCLUSION' (not 'success'). A post-publish step (smoke test, MCP Registry publish, attestation) may have failed silently. Inspect: gh run list --workflow=Release --commit=$RESUME_TAG_SHA --limit=3"
-      fi
-    fi
-  fi
-elif [ "$IS_CI" = "true" ]; then
-  npm publish --access public --provenance
-  info "Published @yawlabs/lemonsqueezy-mcp@${VERSION} to npm (with provenance)"
-elif [ -f ".github/workflows/release.yml" ] && grep -q "npm publish\|NODE_AUTH_TOKEN" .github/workflows/release.yml; then
-  info "CI release.yml fires on v* tag push -- workstation hands off to CI"
-  # Verify the tag landed on origin BEFORE looking up the CI run. A local
-  # push that succeeded but the remote rejected (protected-tag rule, network
-  # blip) would otherwise dead-end in the lookup loop with a misleading
-  # "Push may have failed" error 62s later. ls-remote is one round-trip --
-  # cheap relative to gh run watch.
-  if ! git ls-remote --tags origin "refs/tags/v${VERSION}" 2>/dev/null | grep -q "refs/tags/v${VERSION}$"; then
-    fail "Tag v${VERSION} not visible on origin. Step 4's 'git push --follow-tags' may have failed silently (protected-tag rule, network blip), or the tag was deleted between push and now. Re-run step 4."
-  fi
-  TAG_SHA=$(git rev-parse "v${VERSION}^{}")
-  RUN_ID=""
-  # Exponential backoff: 2+4+8+16+32 = 62s upper bound on GitHub's
-  # tag-push -> actions queue visibility lag. Cheap relative to the CI run
-  # itself (~6 min on aws-mcp).
-  DELAY=2
-  for i in 1 2 3 4 5; do
-    RUN_ID=$(gh run list --workflow=Release --event=push --commit="$TAG_SHA" --limit=1 --json databaseId --jq '.[0].databaseId' 2>/dev/null || echo "")
-    [ -n "$RUN_ID" ] && break
-    sleep $DELAY
-    DELAY=$((DELAY * 2))
-  done
-  if [ -z "$RUN_ID" ]; then
-    fail "Could not find Release workflow run for tag v${VERSION} (commit $TAG_SHA) after 62s of polling. The actions queue may be backed up; check 'gh run list --limit 5' and rerun the script to retry."
-  fi
-  info "Watching CI Release run $RUN_ID"
-  gh run watch "$RUN_ID" --exit-status || fail "CI Release run $RUN_ID failed. See 'gh run view $RUN_ID --log-failed'."
-  # CI is authoritative on the publish itself -- if `gh run watch` exited 0,
-  # the package is live on npm regardless of how long the registry mirror
-  # takes to surface it. Verification here is a courtesy check; warn rather
-  # than fail when the mirror lags (existing memory: lag can exceed a minute).
-  NPM_NOW=""
-  for i in $(seq 1 100); do
-    if npm_version_live; then NPM_NOW="$VERSION"; else NPM_NOW=""; fi
-    [ "$NPM_NOW" = "$VERSION" ] && break
-    sleep 6
-  done
-  if [ "$NPM_NOW" = "$VERSION" ]; then
-    info "Published @yawlabs/lemonsqueezy-mcp@${VERSION} via CI Release run $RUN_ID"
-  else
-    DISPLAY_NPM="${NPM_NOW:-(not found)}"
-    warn "CI Release run $RUN_ID succeeded but npm registry still shows '$DISPLAY_NPM' for @yawlabs/lemonsqueezy-mcp@${VERSION} after 600s. Likely registry propagation lag -- verify with 'curl -sI https://registry.npmjs.org/@yawlabs%2Flemonsqueezy-mcp/${VERSION}' in a minute. Publish is authoritative on CI's exit code."
-  fi
 else
-  # Workstation IS the publisher (no CI fallback). WebAuthn-fresh sessions
-  # sometimes EOTP on the first publish; retry up to 3 times with a 30s pause.
-  # Only retry on EOTP/EAUTH/OTP -- a packaging error should fail fast, not
-  # waste 60s spinning. A duplicate-version E403 ends the loop as done (below).
+  # WebAuthn-fresh sessions sometimes EOTP on the first publish; retry up to
+  # 3 times with a 30s pause. Only retry on EOTP/EAUTH/OTP -- a packaging
+  # error should fail fast, not waste 60s spinning. A duplicate-version E403 ends the loop as done (below).
   ATTEMPT=1
   MAX_ATTEMPTS=3
   NPM_ALREADY_THERE=false
@@ -707,7 +604,7 @@ else
 
   Do NOT run 'npm login --auth-type=web'. It OVERWRITES the automation token
   with a 2FA-bound web session; the next publish then EOTPs on a WebAuthn
-  challenge, and any CI sharing that token starts failing too."
+  challenge."
     fi
     rm -f "$PUBLISH_LOG"
     if [ $ATTEMPT -ge $MAX_ATTEMPTS ]; then
@@ -902,7 +799,7 @@ step 7 "Publish to MCP Registry"
 if [ ! -f server.json ]; then
   info "No server.json -- not an MCP server, skipping registry publish"
 else
-  # Post-publish smoke test (ported from the old release.yml): the release is
+  # Post-publish smoke test: the release is
   # live on npm, so confirm that a fresh install via npx can execute the binary
   # and respond to --version before claiming a working release on the registry
   # surface. Catches packaging regressions (missing bin shebang, bad "files"
@@ -1026,9 +923,8 @@ else
       ;;
   esac
 
-  # OIDC auth (used by the old release.yml) only works inside Actions; locally
-  # we use a classic GitHub PAT via `login github -token <PAT>`. At login the
-  # registry reads the org roles this token can see, and grants
+  # Log in with a classic GitHub PAT via `login github -token <PAT>`. At login
+  # the registry reads the org roles this token can see, and grants
   # io.github.YawLabs/* only to a YawLabs org Owner (read:org lets it read
   # them; so do repo, user, write:org and admin:org). It enforces the grant
   # only at publish: a token that cannot read the roles still logs in, and the
@@ -1037,6 +933,9 @@ else
   # MCP_REGISTRY_TOKEN is checked again here, at the step boundary, by the
   # same resolve_registry_auth pre-flight ran: a classic PAT (ghp_) or a stop.
   # The token is never echoed or logged (the login's stdout goes to /dev/null).
+  # It goes in -token; mcp-publisher would also read MCP_GITHUB_TOKEN when
+  # -token is empty (github-at.go, v1.3.6 through the pinned v1.8.23), but
+  # -token is explicit and wins.
   resolve_registry_auth
   mcp_bounded "$MP" login github -token "$MCP_REGISTRY_LOGIN_TOKEN" >/dev/null \
     || mcp_login_fail "mcp-publisher login failed -- its output is above. A 401 there is the registry refusing the token exchange: MCP_REGISTRY_TOKEN is invalid, expired or revoked, though the registry answers 401 when GitHub's own API fails too. A 429, a 5xx or a connection error is the registry or the network. npm + GitHub release succeeded: retry the step (re-run the script) once the cause is fixed."
@@ -1205,20 +1104,6 @@ if git tag -l "v${VERSION}" | grep -q "v${VERSION}"; then
   info "git tag: v${VERSION}"
 else
   warn "git tag v${VERSION} not found"
-fi
-
-# Provenance attestation check — npm attaches sigstore attestations when
-# `npm publish --provenance` runs inside GitHub Actions (CI mode, which no
-# workflow invokes today -- see the header). A missing attestation is not
-# fatal for local runs (we publish without --provenance there), but in CI it
-# means something regressed.
-if [ "$IS_CI" = "true" ]; then
-  ATTEST=$(npm view "@yawlabs/lemonsqueezy-mcp@${VERSION}" dist.attestations.provenance.predicateType 2>/dev/null || echo "")
-  if [ -n "$ATTEST" ]; then
-    info "provenance attestation: $ATTEST"
-  else
-    warn "no provenance attestation found on v${VERSION} (expected in CI publish)"
-  fi
 fi
 
 # =============================================================================

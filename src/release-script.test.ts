@@ -165,9 +165,9 @@ describe("release.sh resume past a pushed tag", () => {
     const pre = releaseSh.slice(releaseSh.indexOf("# ---- Pre-flight ----"), releaseSh.indexOf('step 1 "Lint'));
     assert.match(
       pre,
-      /if release_tag_pushed_at_head; then\n {4}if ! git merge-base --is-ancestor HEAD origin\/main; then\n {6}fail "/,
+      /if release_tag_pushed_at_head; then\n *if ! git merge-base --is-ancestor HEAD origin\/main; then\n *fail "/,
     );
-    assert.match(pre, /elif ! git merge-base --is-ancestor origin\/main HEAD; then\n {4}fail "/);
+    assert.match(pre, /elif ! git merge-base --is-ancestor origin\/main HEAD; then\n *fail "/);
     assert.ok(pre.indexOf("git fetch --quiet origin main") < pre.indexOf("if release_tag_pushed_at_head; then"));
     assert.ok(releaseSh.indexOf("release_tag_pushed_at_head() {") < releaseSh.indexOf("# ---- Pre-flight ----"));
   });
@@ -176,7 +176,7 @@ describe("release.sh resume past a pushed tag", () => {
     const step4 = releaseSh.slice(releaseSh.indexOf('step 4 "'), releaseSh.indexOf('step 5 "'));
     assert.match(
       step4,
-      /if release_tag_pushed_at_head && git merge-base --is-ancestor HEAD origin\/main; then\n {4}info "[^"]*nothing to push"\n {2}else\n {4}git push origin main --follow-tags\n/,
+      /if release_tag_pushed_at_head && git merge-base --is-ancestor HEAD origin\/main; then\n *info "[^"]*nothing to push"\n *else\n *git push origin main --follow-tags\n/,
     );
   });
 
@@ -224,6 +224,22 @@ describe("release.sh resume past a pushed tag", () => {
       assert.equal(pushedAtHead(), false, "local tag differs from origin's");
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("release.sh has no GitHub Actions path", () => {
+  it("carries no CI mode, release.yml handoff or OIDC branch", () => {
+    // Releases run only from the workstation; a dead CI branch is code nobody runs.
+    for (const gone of [
+      /\bIS_CI\b/,
+      /release\.yml/,
+      /GITHUB_REF_NAME/,
+      /\bOIDC\b/,
+      /gh run (watch|list)/,
+      /--provenance/,
+    ]) {
+      assert.doesNotMatch(releaseSh, gone);
     }
   });
 });
