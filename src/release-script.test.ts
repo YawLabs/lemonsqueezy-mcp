@@ -228,7 +228,7 @@ describe("release.sh resume past a pushed tag", () => {
   });
 });
 
-describe("release.sh has no GitHub Actions path", () => {
+describe("release tooling has no GitHub Actions path", () => {
   it("carries no CI mode, release.yml handoff or OIDC branch", () => {
     // Releases run only from the workstation; a dead CI branch is code nobody runs.
     for (const gone of [
@@ -241,5 +241,11 @@ describe("release.sh has no GitHub Actions path", () => {
     ]) {
       assert.doesNotMatch(releaseSh, gone);
     }
+  });
+
+  it("stage-release-asset.mjs writes no GitHub Actions step output", () => {
+    const stage = readFileSync(resolve(repoRoot, "scripts", "stage-release-asset.mjs"), "utf-8");
+    assert.doesNotMatch(stage, /GITHUB_OUTPUT/);
+    assert.doesNotMatch(stage, /\bCI\b/);
   });
 });

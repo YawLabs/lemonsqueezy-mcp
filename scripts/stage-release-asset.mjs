@@ -35,7 +35,7 @@ mkdirSync(outDir, { recursive: true });
 rmSync(outAsset, { force: true });
 copyFileSync(builtExe, outAsset);
 // Preserve the executable bit on Unix (copyFileSync drops it) so the staged
-// asset is runnable for the CI smoke test and after download.
+// asset is runnable locally and after download.
 if (!isWin) chmodSync(outAsset, 0o755);
 
 const hex = createHash('sha256').update(readFileSync(outAsset)).digest('hex');
@@ -44,7 +44,3 @@ writeFileSync(outSha, `${hex}  ${assetName}\n`);
 
 console.log(`asset:  ${outAsset}`);
 console.log(`sha256: ${hex}`);
-// Surfaced as a step output in CI (GITHUB_OUTPUT) for downstream jobs.
-if (process.env.GITHUB_OUTPUT) {
-  writeFileSync(process.env.GITHUB_OUTPUT, `asset=${assetName}\nsha256=${hex}\n`, { flag: 'a' });
-}
