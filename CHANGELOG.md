@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- `release.sh` passes the token to `mcp-publisher login github` in the `MCP_GITHUB_TOKEN` environment variable instead of on the command line (`-token`), so the PAT no longer appears in the process list during the login. Both logins, the first one and the session refresh between publish retries, use it. Release tooling only.
+
 ## [1.1.5] — 2026-11-29
 
 ### Fixed
