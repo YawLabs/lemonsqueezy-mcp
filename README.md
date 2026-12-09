@@ -412,7 +412,7 @@ Before cutting a release, write the `## [Unreleased]` entry in `CHANGELOG.md` by
 ./release.sh X.Y.Z
 ```
 
-Before step 1, `release.sh` checks that `gh` is installed and authenticated and that you are on `main`, and refuses a dirty working tree unless it is resuming a run whose version bump already landed. Unless `X.Y.Z` is already on npm, it also runs `npm whoami` and stops if that fails, so a dead or missing npm token ends the run before step 4 pushes the tag. `npm whoami` proves the token is live, not that it is an automation token: a web-login session passes it and then fails step 5 with `EOTP`.
+Before step 1, `release.sh` checks that `gh` is installed and authenticated and that you are on `main`, and refuses a dirty working tree unless it is resuming a run whose version bump already landed. It fetches `origin/main` and requires `HEAD` to contain it, so step 4's push cannot be refused as a non-fast-forward. The exception is a resume whose `vX.Y.Z` tag is already on origin, as the same tag object, at `HEAD`: then step 4 pushes nothing and `origin/main` only has to contain `HEAD`, so `main` having moved on since is fine (do not pull before resuming: that moves `HEAD` off the tag). Unless `X.Y.Z` is already on npm, it also runs `npm whoami` and stops if that fails, so a dead or missing npm token ends the run before step 4 pushes the tag. `npm whoami` proves the token is live, not that it is an automation token: a web-login session passes it and then fails step 5 with `EOTP`.
 
 It then runs eight steps on the workstation:
 

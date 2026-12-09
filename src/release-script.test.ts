@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -154,5 +155,75 @@ describe("release.sh mcp-publisher pin", () => {
     assert.equal(arch("darwin", "x86_64", "", "", ""), "amd64");
     // PROCESSOR_* only count on Windows.
     assert.equal(arch("linux", "x86_64", "", "", "ARMv8 (64-bit)"), "amd64");
+  });
+});
+
+describe("release.sh resume past a pushed tag", () => {
+  it("pre-flight needs only origin/main to contain HEAD when the tag is on origin at HEAD", () => {
+    // origin/main moving past the release commit made a resume fail (HEAD no
+    // longer contained it), and pulling moved HEAD off the tag.
+    const pre = releaseSh.slice(releaseSh.indexOf("# ---- Pre-flight ----"), releaseSh.indexOf('step 1 "Lint'));
+    assert.match(
+      pre,
+      /if release_tag_pushed_at_head; then\n {4}if ! git merge-base --is-ancestor HEAD origin\/main; then\n {6}fail "/,
+    );
+    assert.match(pre, /elif ! git merge-base --is-ancestor origin\/main HEAD; then\n {4}fail "/);
+    assert.ok(pre.indexOf("git fetch --quiet origin main") < pre.indexOf("if release_tag_pushed_at_head; then"));
+    assert.ok(releaseSh.indexOf("release_tag_pushed_at_head() {") < releaseSh.indexOf("# ---- Pre-flight ----"));
+  });
+
+  it("step 4 skips the push when the tag and its commit are already on origin", () => {
+    const step4 = releaseSh.slice(releaseSh.indexOf('step 4 "'), releaseSh.indexOf('step 5 "'));
+    assert.match(
+      step4,
+      /if release_tag_pushed_at_head && git merge-base --is-ancestor HEAD origin\/main; then\n {4}info "[^"]*nothing to push"\n {2}else\n {4}git push origin main --follow-tags\n/,
+    );
+  });
+
+  it("release_tag_pushed_at_head is true only for the same tag object on origin, naming HEAD", {
+    skip: !BASH && "no bash",
+  }, () => {
+    const dir = mkdtempSync(join(tmpdir(), "ls-release-"));
+    const sh = (script: string) => {
+      const r = spawnSync(BASH as string, ["-c", `set -e\n${script}`], { cwd: dir, encoding: "utf8", timeout: 60_000 });
+      assert.equal(r.status, 0, r.stderr);
+    };
+    const pushedAtHead = () => {
+      const r = spawnSync(
+        BASH as string,
+        ["-c", `${shellFn("release_tag_pushed_at_head")}\nVERSION=1.0.0\ncd work && release_tag_pushed_at_head`],
+        { cwd: dir, encoding: "utf8", timeout: 60_000 },
+      );
+      assert.ok(r.status === 0 || r.status === 1, `unexpected exit ${r.status}: ${r.stderr}`);
+      return r.status === 0;
+    };
+    try {
+      sh(
+        [
+          "git init -q --bare -b main origin.git",
+          "git clone -q origin.git work 2>/dev/null",
+          "cd work",
+          "git config user.email t@example.com && git config user.name t && git config commit.gpgsign false && git config tag.gpgsign false",
+          "git commit -q --allow-empty -m one && git push -q origin HEAD:main",
+          "git tag -a v1.0.0 -m v1.0.0",
+        ].join("\n"),
+      );
+      assert.equal(pushedAtHead(), false, "tag only local");
+      sh("cd work && git push -q origin refs/tags/v1.0.0");
+      assert.equal(pushedAtHead(), true, "tag on origin at HEAD");
+      // origin/main moving on does not change the answer: the release commit is still the tag's.
+      sh(
+        "git clone -q origin.git other 2>/dev/null && cd other && git -c user.email=t@example.com -c user.name=t commit -q --allow-empty -m two && git push -q origin HEAD:main",
+      );
+      assert.equal(pushedAtHead(), true, "origin/main moved on");
+      // HEAD moved off the tag (e.g. a pull before resuming).
+      sh("cd work && git -c user.email=t@example.com -c user.name=t commit -q --allow-empty -m local");
+      assert.equal(pushedAtHead(), false, "HEAD is not the tagged commit");
+      // A local tag re-created at HEAD is a different object from origin's.
+      sh("cd work && git tag -d v1.0.0 >/dev/null && git tag -a v1.0.0 -m again");
+      assert.equal(pushedAtHead(), false, "local tag differs from origin's");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

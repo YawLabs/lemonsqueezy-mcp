@@ -339,6 +339,22 @@ resolve_registry_auth() {
   fi
 }
 
+# True on a resume whose push already happened: v$VERSION exists locally and
+# on origin, as the same tag object, naming HEAD. Nothing is pushed then
+# (step 4 skips the push), so origin/main moving on past the release commit
+# is harmless -- and requiring HEAD to contain it made the resume impossible,
+# since pulling moves HEAD off the tag. Pre-flight then only requires
+# origin/main to contain HEAD, i.e. the release commit really landed on main.
+# Reads git and origin on every call, never a cached answer. Called only in
+# conditions (set -e does not apply there).
+release_tag_pushed_at_head() {
+  git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null || return 1
+  [ "$(git rev-parse "v${VERSION}^{commit}")" = "$(git rev-parse HEAD)" ] || return 1
+  local origin_tag_sha
+  origin_tag_sha=$(git ls-remote --tags origin "refs/tags/v${VERSION}" 2>/dev/null | awk '{print $1}' || true)
+  [ -n "$origin_tag_sha" ] && [ "$origin_tag_sha" = "$(git rev-parse "refs/tags/v${VERSION}")" ]
+}
+
 # ---- Pre-flight ----
 echo -e "${CYAN}Pre-flight checks...${NC}"
 
@@ -355,6 +371,21 @@ if [ "$IS_CI" != "true" ]; then
   CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
   if [ "$CURRENT_BRANCH" != "main" ]; then
     fail "Must release from 'main' branch (currently on '$CURRENT_BRANCH')"
+  fi
+
+  # HEAD must contain origin/main, or step 4's `git push origin main` is
+  # refused as a non-fast-forward -- after the bump commit and tag exist
+  # locally, leaving them to unwind before the re-run. Fetched fresh here.
+  if ! git fetch --quiet origin main; then
+    fail "git fetch origin main failed -- cannot confirm HEAD contains origin/main. Fix remote access and re-run."
+  fi
+  if release_tag_pushed_at_head; then
+    if ! git merge-base --is-ancestor HEAD origin/main; then
+      fail "v${VERSION} is on origin at HEAD ($(git rev-parse --short HEAD)), but origin/main ($(git rev-parse --short origin/main)) does not contain that commit -- the release commit never landed on main. Resolve that before re-running."
+    fi
+    info "v${VERSION} is already on origin at HEAD -- resuming without a push"
+  elif ! git merge-base --is-ancestor origin/main HEAD; then
+    fail "HEAD does not contain origin/main ($(git rev-parse --short origin/main)) -- local main is behind or diverged. Pull/rebase first, then re-run."
   fi
 
   # npm auth gate. Step 5 publishes from this workstation unless the version
@@ -541,8 +572,16 @@ else
     fi
   fi
 
-  git push origin main --follow-tags
-  info "Pushed main + tags to origin"
+  # Re-read here, not carried over from pre-flight: a resume whose tag and
+  # commit are already on origin pushes nothing -- with origin/main moved on
+  # past the release commit, `git push origin main` would be refused as a
+  # non-fast-forward.
+  if release_tag_pushed_at_head && git merge-base --is-ancestor HEAD origin/main; then
+    info "v${VERSION} and its commit are already on origin -- nothing to push"
+  else
+    git push origin main --follow-tags
+    info "Pushed main + tags to origin"
+  fi
 fi
 
 # =============================================================================
