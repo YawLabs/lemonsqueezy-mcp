@@ -128,7 +128,7 @@ describe("release.sh MCP Registry calls", () => {
     assert.ok(releaseSh.indexOf("resolve_registry_auth() {") < preflight, "called before it is defined");
     assert.ok(preflight < releaseSh.indexOf('step 1 "Lint'), "resolved after step 1");
     assert.match(releaseSh, /if ! registry_token_accepted "\$MCP_REGISTRY_LOGIN_TOKEN"; then/);
-    assert.match(releaseSh, /^ {4}ghp_\*\) return 0 ;;$/m);
+    // What the function accepts is pinned behaviourally in release-script.test.ts.
     // Re-resolved at step 7 (house rule: re-read at each step boundary).
     const step7 = releaseSh.indexOf('step 7 "Publish to MCP Registry"');
     assert.ok(releaseSh.indexOf("\n  resolve_registry_auth\n", step7) > step7, "step 7 does not re-resolve");

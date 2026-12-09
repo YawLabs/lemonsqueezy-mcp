@@ -48,6 +48,29 @@ function runBash(fns: string[], script: string, args: string[] = [], env: Record
   });
 }
 
+describe("release.sh registry_token_accepted", () => {
+  it("takes only a whole ghp_ token, not a bare prefix or a CR-suffixed one", { skip: !BASH && "no bash" }, () => {
+    // A `ghp_*` glob passed "ghp_" alone and "ghp_...\r" (a CRLF line in
+    // ~/.bash_profile); both then failed at step 7's login, after npm and the
+    // GitHub release had shipped. The token travels in the environment so its
+    // trailing CR survives.
+    const accepted = (token: string) => {
+      const r = runBash(["registry_token_accepted"], 'registry_token_accepted "$PROBE_TOKEN"', [], {
+        PROBE_TOKEN: token,
+      });
+      assert.ok(r.status === 0 || r.status === 1, `unexpected exit ${r.status}: ${r.stderr}`);
+      return r.status === 0;
+    };
+    assert.equal(accepted("ghp_AbC123xyz789DEF456ghi012JKL345mno678"), true);
+    assert.equal(accepted("ghp_"), false, "bare prefix");
+    assert.equal(accepted("ghp_AbC123xyz789DEF456ghi012JKL345mno678\r"), false, "trailing CR");
+    assert.equal(accepted("gho_AbC123xyz789DEF456ghi012JKL345mno678"), false, "gho_ OAuth token");
+    for (const bad of ["", "ghp_AbC 123", "github_pat_AbC123", "xghp_AbC123", " ghp_AbC123"]) {
+      assert.equal(accepted(bad), false, JSON.stringify(bad));
+    }
+  });
+});
+
 describe("release.sh mcp-publisher pin", () => {
   it("pins mcp-publisher 1.8.23 and downloads that exact release, never latest", () => {
     assert.match(releaseSh, /^ {2}MCP_PUBLISHER_VERSION=1\.8\.23$/m);
