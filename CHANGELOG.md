@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.1.6] — 2026-12-16
+
 ### Changed
 - `release.sh` passes the token to `mcp-publisher login github` in the `MCP_GITHUB_TOKEN` environment variable instead of on the command line (`-token`), so the PAT no longer appears in the process list during the login. Both logins, the first one and the session refresh between publish retries, use it. Release tooling only.
 - **The oam floor moves from 0.22.0 to 0.25.0, so the `lemonsqueezy-mcp` launcher no longer runs the server on oam 0.22.0 through 0.24.x.** 0.25.0 is verified through the launcher with `OAM_BIN` pointing at the installed oam 0.25.0 (windows-arm64) and `LEMONSQUEEZY_MCP_RUNTIME=oam`: the MCP handshake, all 64 tools (the same names as on Node), `ls_get_user` answering the missing-key error it gives on Node, and the `lemonsqueezy://audit-log` resource. Under `LEMONSQUEEZY_MCP_SANDBOX=1` the launcher spawned oam under `--permission` and the same 64 tools answered. oam 0.25.0 is a package-manager release: every change between 0.24.0 and 0.25.0 sits in `oam add` / `install` / `update`, the registry client, `.npmrc` handling and `oam_explain`; `oam run`, `oam compile`, `oam check` and `oam self-update` are unchanged, and this server uses only those. An older oam is passed over as before: the server runs on a newer oam or on Node under `auto`, and `LEMONSQUEEZY_MCP_RUNTIME=oam` exits with an error. Run `oam self-update`.
@@ -774,7 +776,8 @@ Hardening pass for unattended automation against live billing flows.
 
 Initial release. 59 tools covering all 17 LemonSqueezy API resources.
 
-[Unreleased]: https://github.com/YawLabs/lemonsqueezy-mcp/compare/v1.1.5...HEAD
+[Unreleased]: https://github.com/YawLabs/lemonsqueezy-mcp/compare/v1.1.6...HEAD
+[1.1.6]: https://github.com/YawLabs/lemonsqueezy-mcp/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/YawLabs/lemonsqueezy-mcp/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/YawLabs/lemonsqueezy-mcp/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/YawLabs/lemonsqueezy-mcp/compare/v1.1.2...v1.1.3
