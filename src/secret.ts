@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
  * "hi"])` gives `"hi\r\n"` on oam and `{ stdout: "hi\r\n", stderr: "" }` on
  * Node), so `result.stdout` read as undefined and every key command failed
  * with "Cannot read properties of undefined (reading 'trim')". The callback
- * form behaves the same in both runtimes. Re-measured on oam 0.25.0 (the
+ * form behaves the same in both runtimes. Re-measured on oam 0.27.0 (the
  * floor): promisify now resolves with { stdout, stderr } there too, so the
  * divergence is gone; the callback form stays because it is equivalent and
  * already pinned by src/secret.test.ts.
