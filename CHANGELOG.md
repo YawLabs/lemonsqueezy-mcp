@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Changed
+- **The oam floor moves from 0.25.0 to 0.27.0, so the `lemonsqueezy-mcp` launcher no longer runs the server on oam 0.25.0 through 0.26.x.** 0.27.0 is verified on the installed oam 0.27.0 (aarch64-pc-windows-msvc, `oam --version` -> "oam 0.27.0") hosted as `oam run dist/index.js`: full MCP handshake and all 64 tools listed (same names as on Node). oam 0.27.0 moves the hostable node-flag tables (`--enable-source-maps` / `--no-enable-source-maps`, `--process-timeout`), makes `process.execArgv` list flags in argv order, honors `child.unref()`/`ref()`, starts a POSIX `detached: true` child in a new session (`setsid`), honors `windowsVerbatimArguments` on non-shell Windows spawns, gates unreadable trust files as `OAM-PKG0007`, and caps the V8 bytecode cache (512 MiB default); `oam run`, `oam compile`, `oam check` and `oam self-update` are unchanged, and this server uses only those. `oam check .` is clean and writes nothing into the working directory. An older oam is passed over as before: the server runs on a newer oam or on Node under `auto`, and `LEMONSQUEEZY_MCP_RUNTIME=oam` exits with an error. Launcher, README/CLAUDE claims, the `src/secret.ts` re-measure note and the launcher test fixtures moved to the new floor. Run `oam self-update`.
+- **TypeScript moves from ^7.0.2 to ^7.1.2.** `tsc --noEmit` is clean and the full `node --test` suite passes. Dev tooling only; no published output change.
+
+### Internal
+- The Yaw MCP floor moves from 1.2.10 to 1.2.11 (`YAW_MCP_MIN`, the README's "Tested with Yaw MCP 1.2.11 or newer"). 1.2.11 still pins `@yawlabs/mcp-compliance` `0.21.5` exactly, so the devDependency and `YAW_MCP_COMPLIANCE_RANGE` are unchanged. 1.2.11's changes are to the gateway's own oam launch surface (its oam floor moved to 0.27.0, `--pending-deprecation` and `--process-timeout` added to the hostable node flags, `--enable-source-maps` reclassified, and the Windows `npx` rewrite gated on the host oam version): nothing in the server-repo contract changes and no server-side change was needed. Tool annotations are unchanged: all 64 tools already carry `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` as booleans, so the 1.2.8-1.2.10 `readOnly`/`confirmDestructive` policies refuse none of them and prompt for the same 13 writes.
+
 ## [1.1.6] — 2026-12-16
 
 ### Changed
