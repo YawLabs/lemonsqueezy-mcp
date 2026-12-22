@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.1.8] — 2026-12-21
+
 ### Changed
 - **The oam floor moves from 0.27.0 to 0.28.0, so the `lemonsqueezy-mcp` launcher no longer runs the server on oam 0.27.x.** 0.28.0 is runtime and package-manager fixes: `process.execArgv` and `process._eval` for eval flags (and `child_process.fork()` stripping an inherited eval), `Hash#update` on detached or out-of-bounds views hashing as empty, a single read of `windowsVerbatimArguments`, layout-memo invalidation on a writing `fs.open`/`fs.openSync`, the code-cache sweep keeping its newest blob, an O(1) HTTP pool idle reaper, `oam update` skipping a missing optional peer, `oam install` pruning `extraneous` lockfile entries, and a missing `OAM_TRUST_FILE` reported as `OAM-PKG0007` -- with the hostable node-flag tables (`NODE_STYLE_FLAGS`, `SPACED_VALUE_FLAGS`) byte-identical to 0.27.0. Nothing here uses those surfaces, so no code changed. Verified on the installed oam 0.28.0 (aarch64-pc-windows-msvc, `oam --version` -> "oam 0.28.0"): `oam run dist/index.js` completes a full MCP handshake listing all 64 tools (the same 64 as on Node); through the launcher, with and without `LEMONSQUEEZY_MCP_SANDBOX=1` and through `oam run bin/lemonsqueezy-mcp.mjs`, the handshake, all 64 tools, an `ls_get_user` call and the `lemonsqueezy://audit-log` resource all answer; `oam check .` is clean. The `src/secret.ts` re-measure note (`promisify(execFile)` resolving with `{ stdout, stderr }`) was re-measured on 0.28.0 and still holds. An older oam is passed over as before: the server runs on a newer oam or on Node under `auto`, and `LEMONSQUEEZY_MCP_RUNTIME=oam` exits with an error. Launcher, README/CLAUDE claims, the `src/secret.ts` note and the launcher test fixtures moved to the new floor. Run `oam self-update`.
 - **The Yaw MCP floor moves from 1.2.11 to 1.2.12** (`YAW_MCP_MIN`, the README's "Tested with Yaw MCP 1.2.12 or newer"). 1.2.12 still pins `@yawlabs/mcp-compliance` `0.21.5` exactly, so the devDependency and `YAW_MCP_COMPLIANCE_RANGE` are unchanged. 1.2.12 is the `yaw-mcp logs --follow` rotation-gap fix plus the gateway's own oam floor moving to 0.28.0: nothing in the server-repo contract changes and no server-side change was needed.
@@ -790,7 +792,8 @@ Hardening pass for unattended automation against live billing flows.
 
 Initial release. 59 tools covering all 17 LemonSqueezy API resources.
 
-[Unreleased]: https://github.com/YawLabs/lemonsqueezy-mcp/compare/v1.1.7...HEAD
+[Unreleased]: https://github.com/YawLabs/lemonsqueezy-mcp/compare/v1.1.8...HEAD
+[1.1.8]: https://github.com/YawLabs/lemonsqueezy-mcp/compare/v1.1.7...v1.1.8
 [1.1.7]: https://github.com/YawLabs/lemonsqueezy-mcp/compare/v1.1.6...v1.1.7
 [1.1.6]: https://github.com/YawLabs/lemonsqueezy-mcp/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/YawLabs/lemonsqueezy-mcp/compare/v1.1.4...v1.1.5
