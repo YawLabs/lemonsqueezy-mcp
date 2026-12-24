@@ -60,7 +60,7 @@ describe("the Yaw MCP floor is consistent across this repo", () => {
 
 describe("check-yaw-mcp-floor catches drift", () => {
   it("passes a tree with the pinned range and a current claim", () => {
-    const root = fixture({ compliance: "0.21.5", readme: "Tested with Yaw MCP 1.2.12 or newer.\n" });
+    const root = fixture({ compliance: "0.21.5", readme: "Tested with Yaw MCP 1.2.13 or newer.\n" });
     const r = runChecker(root);
     assert.equal(r.code, 0, r.out);
   });
@@ -73,7 +73,7 @@ describe("check-yaw-mcp-floor catches drift", () => {
   });
 
   it("does not require the devDependency at all", () => {
-    const r = runChecker(fixture({ readme: "Tested with Yaw MCP 1.2.12 or newer.\n" }));
+    const r = runChecker(fixture({ readme: "Tested with Yaw MCP 1.2.13 or newer.\n" }));
     assert.equal(r.code, 0, r.out);
   });
 
@@ -127,7 +127,7 @@ describe("check-yaw-mcp-floor catches drift", () => {
   });
 
   it("accepts the v-prefixed spelling of the current floor", () => {
-    const root = fixture({ compliance: "0.21.5", readme: "Tested with Yaw MCP v1.2.12 or newer.\n" });
+    const root = fixture({ compliance: "0.21.5", readme: "Tested with Yaw MCP v1.2.13 or newer.\n" });
     const r = runChecker(root);
     assert.equal(r.code, 0, r.out);
   });
@@ -170,7 +170,7 @@ describe("check-yaw-mcp-floor entry point", () => {
 describe("check-yaw-mcp-floor staleness check (online, stubbed fetch)", () => {
   // A current fixture: pinned range plus a claim naming the floor, so the offline
   // half is clean and only the stubbed registry answer decides the output.
-  const current = () => fixture({ compliance: "0.21.5", readme: "Tested with Yaw MCP 1.2.12 or newer.\n" });
+  const current = () => fixture({ compliance: "0.21.5", readme: "Tested with Yaw MCP 1.2.13 or newer.\n" });
   const registry = (version: string, compliance: string) =>
     `globalThis.fetch = async () => ({ ok: true, json: async () => ({ version: ${JSON.stringify(version)},` +
     ` dependencies: { "@yawlabs/mcp-compliance": ${JSON.stringify(compliance)} } }) });`;
@@ -182,13 +182,13 @@ describe("check-yaw-mcp-floor staleness check (online, stubbed fetch)", () => {
   });
 
   it("warns when the latest release moved its mcp-compliance range", () => {
-    const r = runCheckerOnline(current(), registry("1.2.12", "9.9.9"));
+    const r = runCheckerOnline(current(), registry("1.2.13", "9.9.9"));
     assert.equal(r.code, 0, r.out);
-    assert.match(r.out, /WARNING: @yawlabs\/mcp 1\.2\.12 is the latest \(mcp-compliance 9\.9\.9\)/);
+    assert.match(r.out, /WARNING: @yawlabs\/mcp 1\.2\.13 is the latest \(mcp-compliance 9\.9\.9\)/);
   });
 
   it("says current when the floor matches the latest release", () => {
-    const r = runCheckerOnline(current(), registry("1.2.12", "0.21.5"));
+    const r = runCheckerOnline(current(), registry("1.2.13", "0.21.5"));
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /current: matches the latest @yawlabs\/mcp release/);
   });
